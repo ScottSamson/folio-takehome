@@ -104,10 +104,6 @@ render_header('Admin', $staff);
         }
     });
 
-    // Show scheduled datetime as a hover tooltip to keep the Status column compact.
-    document.querySelectorAll('.badge-scheduled[data-utc]').forEach(function (el) {
-        el.title = new Date(el.dataset.utc).toLocaleString();
-    });
     </script>
 </section>
 
@@ -152,10 +148,10 @@ render_header('Admin', $staff);
                             <?php endif ?>
                         </td>
                         <td><?= h($d['creator_name']) ?></td>
-                        <td><?= h($d['created_at']) ?></td>
+                        <td data-utc="<?= h($d['created_at']) ?>"><?= h($d['created_at']) ?></td>
                         <td>
                             <?php if (!empty($d['publish_at']) && strtotime($d['publish_at']) > time()): ?>
-                                <span class="badge badge-scheduled" data-utc="<?= h($d['publish_at']) ?>">Scheduled · <?= h($d['publish_at']) ?></span>
+                                <span class="badge badge-scheduled" data-utc="<?= h($d['publish_at']) ?>">Scheduled</span>
                             <?php else: ?>
                                 <span class="badge badge-live">Live</span>
                             <?php endif ?>
@@ -167,5 +163,20 @@ render_header('Admin', $staff);
         </table>
     <?php endif ?>
 </section>
+
+<script>
+// created_at is stored as "YYYY-MM-DD HH:MM:SS" UTC (no timezone marker).
+// Normalise to ISO + Z so the browser treats it as UTC, not local.
+document.querySelectorAll('td[data-utc]').forEach(function (el) {
+    el.textContent = new Date(el.dataset.utc.replace(' ', 'T') + 'Z').toLocaleString();
+});
+
+// publish_at is already a proper UTC ISO string with Z — parse directly.
+document.querySelectorAll('.badge-scheduled[data-utc]').forEach(function (el) {
+    var local = new Date(el.dataset.utc).toLocaleString();
+    el.textContent = 'Scheduled \xb7 ' + local;
+    el.title = local;
+});
+</script>
 
 <?php render_footer(); ?>
