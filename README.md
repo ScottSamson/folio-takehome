@@ -92,3 +92,7 @@ Budget ~3 hours. You probably won't finish all three features — **that's expec
 - How you communicate tradeoffs and anything surprising you found
 
 Finished-but-sloppy loses to unfinished-but-thoughtful.
+
+## Scott notes
+- new published_at col is text type, should be date
+- timestamp displayed in the UI are UTC not local

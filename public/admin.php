@@ -9,18 +9,26 @@ $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = trim($_POST['title'] ?? '');
     $body = trim($_POST['body'] ?? '');
+    $publishAt = trim($_POST['publish_at'] ?? '');
 
     if ($title === '' || $body === '') {
         $error = 'Title and body are required.';
     } else {
+        // JS converts datetime-local to UTC ISO 8601 ("2026-05-14T17:30:00Z") before submit.
+        // Storing UTC means strtotime() + time() comparison is correct regardless of server timezone.
+        $publishAtValue = $publishAt !== '' ? $publishAt : null;
+
         $stmt = db()->prepare('
-            INSERT INTO documents (title, body, created_by)
-            VALUES (?, ?, ?)
+            INSERT INTO documents (title, body, created_by, publish_at)
+            VALUES (?, ?, ?, ?)
         ');
-        $stmt->execute([$title, $body, $staff['id']]);
+        $stmt->execute([$title, $body, $staff['id'], $publishAtValue]);
         $docId = (int) db()->lastInsertId();
 
-        audit_log('create', 'document', $docId, ['title' => $title]);
+        audit_log('create', 'document', $docId, [
+            'title' => $title,
+            'publish_at' => $publishAtValue,
+        ]);
 
         header('Location: /admin.php?created=' . $docId);
         exit;
@@ -59,8 +67,31 @@ render_header('Admin', $staff);
             <label for="body">Body</label>
             <textarea id="body" name="body" required></textarea>
         </div>
+        <div class="form-field">
+            <label for="publish_at_picker">Publish at (optional — enter your local time, leave blank to publish immediately)</label>
+            <input type="datetime-local" id="publish_at_picker">
+            <!-- Hidden field carries the UTC ISO value that PHP receives. We use a separate
+                 hidden input because datetime-local rejects timezone-aware strings, so setting
+                 input.value = "...Z" would silently clear the field before submit. -->
+            <input type="hidden" id="publish_at" name="publish_at">
+        </div>
         <button type="submit" class="btn">Create document</button>
     </form>
+    <script>
+    document.querySelector('form').addEventListener('submit', function () {
+        var picker = document.getElementById('publish_at_picker');
+        var hidden = document.getElementById('publish_at');
+        if (picker.value) {
+            // Convert browser-local time to UTC ISO 8601 and store in the hidden field.
+            hidden.value = new Date(picker.value).toISOString().replace(/\.\d+Z$/, 'Z');
+        }
+    });
+
+    // Convert stored UTC strings to browser-local time for display in the document list.
+    document.querySelectorAll('.badge-scheduled[data-utc]').forEach(function (el) {
+        el.textContent = 'Scheduled \xb7 ' + new Date(el.dataset.utc).toLocaleString();
+    });
+    </script>
 </section>
 
 <section class="card">
@@ -75,6 +106,7 @@ render_header('Admin', $staff);
                     <th>Title</th>
                     <th>Creator</th>
                     <th>Created</th>
+                    <th>Status</th>
                     <th></th>
                 </tr>
             </thead>
@@ -85,6 +117,13 @@ render_header('Admin', $staff);
                         <td><?= h($d['title']) ?></td>
                         <td><?= h($d['creator_name']) ?></td>
                         <td><?= h($d['created_at']) ?></td>
+                        <td>
+                            <?php if (!empty($d['publish_at']) && strtotime($d['publish_at']) > time()): ?>
+                                <span class="badge badge-scheduled" data-utc="<?= h($d['publish_at']) ?>">Scheduled · <?= h($d['publish_at']) ?></span>
+                            <?php else: ?>
+                                <span class="badge badge-live">Live</span>
+                            <?php endif ?>
+                        </td>
                         <td><a href="/share.php?doc=<?= (int) $d['id'] ?>" class="btn-link">Create share →</a></td>
                     </tr>
                 <?php endforeach ?>
