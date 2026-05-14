@@ -46,3 +46,16 @@ function random_token(int $bytes = 16): string {
 function h(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 }
+
+function generate_slug(string $title): string {
+    $base = preg_replace('/[^a-z0-9]+/', '-', strtolower($title));
+    $base = trim($base, '-');
+    $base = $base !== '' ? substr($base, 0, 40) : 'doc';
+    $check = db()->prepare('SELECT 1 FROM documents WHERE slug = ?');
+    do {
+        $suffix = str_pad(base_convert((string) random_int(0, 1679615), 10, 36), 4, '0', STR_PAD_LEFT);
+        $slug = $base . '-' . $suffix;
+        $check->execute([$slug]);
+    } while ($check->fetch());
+    return $slug;
+}

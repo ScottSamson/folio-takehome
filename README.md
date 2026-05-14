@@ -96,3 +96,4 @@ Finished-but-sloppy loses to unfinished-but-thoughtful.
 ## Scott notes
 - new published_at col is text type, should be date
 - timestamp displayed in the UI are UTC not local
+- if it isn't published yet I've choosen to not display it in either url

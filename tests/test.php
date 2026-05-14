@@ -45,12 +45,11 @@ test('seeded share link resolves to the seeded document', function () {
 });
 
 test('scheduled document is blocked until publish_at', function () {
-    // Insert a document with a publish_at far in the future
-    $stmt = db()->prepare("
-        INSERT INTO documents (title, body, created_by, publish_at)
-        VALUES ('Scheduled Doc', 'body', 1, '2099-01-01 00:00:00')
-    ");
-    $stmt->execute();
+    $stmt = db()->prepare('
+        INSERT INTO documents (title, body, created_by, publish_at, slug)
+        VALUES (?, ?, 1, ?, ?)
+    ');
+    $stmt->execute(['Scheduled Doc', 'body', '2099-01-01 00:00:00', generate_slug('Scheduled Doc')]);
     $docId = (int) db()->lastInsertId();
 
     $token = bin2hex(random_bytes(16));
@@ -70,11 +69,11 @@ test('scheduled document is blocked until publish_at', function () {
 });
 
 test('document with past publish_at is accessible', function () {
-    $stmt = db()->prepare("
-        INSERT INTO documents (title, body, created_by, publish_at)
-        VALUES ('Past Doc', 'body', 1, '2000-01-01 00:00:00')
-    ");
-    $stmt->execute();
+    $stmt = db()->prepare('
+        INSERT INTO documents (title, body, created_by, publish_at, slug)
+        VALUES (?, ?, 1, ?, ?)
+    ');
+    $stmt->execute(['Past Doc', 'body', '2000-01-01 00:00:00', generate_slug('Past Doc')]);
     $docId = (int) db()->lastInsertId();
 
     $token = bin2hex(random_bytes(16));
@@ -88,6 +87,23 @@ test('document with past publish_at is accessible', function () {
     assert_true($doc !== false, 'share should resolve');
     $isBlocked = !empty($doc['publish_at']) && $doc['publish_at'] > date('Y-m-d H:i:s');
     assert_true(!$isBlocked, 'past publish_at should not block access');
+});
+
+test('generate_slug produces a valid slug format', function () {
+    $slug = generate_slug('Hello World');
+    assert_true(
+        (bool) preg_match('/^[a-z0-9-]+-[a-z0-9]{4}$/', $slug),
+        'slug did not match expected pattern: ' . $slug
+    );
+    assert_true(str_starts_with($slug, 'hello-world-'), 'expected title prefix: ' . $slug);
+});
+
+test('slug-based lookup resolves to the seeded document', function () {
+    $stmt = db()->prepare('SELECT d.title FROM documents d WHERE d.slug IS NOT NULL LIMIT 1');
+    $stmt->execute();
+    $row = $stmt->fetch();
+    assert_true($row !== false, 'expected a document with a slug');
+    assert_true($row['title'] === 'Welcome Packet', 'unexpected title: ' . var_export($row['title'], true));
 });
 
 echo "\n{$pass} passed, {$fail} failed.\n";

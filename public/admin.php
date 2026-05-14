@@ -18,16 +18,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Storing UTC means strtotime() + time() comparison is correct regardless of server timezone.
         $publishAtValue = $publishAt !== '' ? $publishAt : null;
 
+        $slug = generate_slug($title);
+
         $stmt = db()->prepare('
-            INSERT INTO documents (title, body, created_by, publish_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO documents (title, body, created_by, publish_at, slug)
+            VALUES (?, ?, ?, ?, ?)
         ');
-        $stmt->execute([$title, $body, $staff['id'], $publishAtValue]);
+        $stmt->execute([$title, $body, $staff['id'], $publishAtValue, $slug]);
         $docId = (int) db()->lastInsertId();
 
         audit_log('create', 'document', $docId, [
             'title' => $title,
             'publish_at' => $publishAtValue,
+            'slug' => $slug,
         ]);
 
         header('Location: /admin.php?created=' . $docId);
@@ -87,9 +90,9 @@ render_header('Admin', $staff);
         }
     });
 
-    // Convert stored UTC strings to browser-local time for display in the document list.
+    // Show scheduled datetime as a hover tooltip to keep the Status column compact.
     document.querySelectorAll('.badge-scheduled[data-utc]').forEach(function (el) {
-        el.textContent = 'Scheduled \xb7 ' + new Date(el.dataset.utc).toLocaleString();
+        el.title = new Date(el.dataset.utc).toLocaleString();
     });
     </script>
 </section>
@@ -104,6 +107,7 @@ render_header('Admin', $staff);
                 <tr>
                     <th>ID</th>
                     <th>Title</th>
+                    <th>Slug</th>
                     <th>Creator</th>
                     <th>Created</th>
                     <th>Status</th>
@@ -115,6 +119,13 @@ render_header('Admin', $staff);
                     <tr>
                         <td class="id">#<?= (int) $d['id'] ?></td>
                         <td><?= h($d['title']) ?></td>
+                        <td>
+                            <?php if (!empty($d['slug'])): ?>
+                                <a href="/d.php?id=<?= h($d['slug']) ?>" class="slug-link"><code><?= h($d['slug']) ?></code></a>
+                            <?php else: ?>
+                                <span class="text-muted">—</span>
+                            <?php endif ?>
+                        </td>
                         <td><?= h($d['creator_name']) ?></td>
                         <td><?= h($d['created_at']) ?></td>
                         <td>
