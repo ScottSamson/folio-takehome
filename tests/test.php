@@ -106,5 +106,29 @@ test('slug-based lookup resolves to the seeded document', function () {
     assert_true($row['title'] === 'Welcome Packet', 'unexpected title: ' . var_export($row['title'], true));
 });
 
+test('title search returns matching documents', function () {
+    $stmt = db()->prepare('
+        INSERT INTO documents (title, body, created_by, slug)
+        VALUES (?, ?, 1, ?)
+    ');
+    $stmt->execute(['Unique Search Title', 'body', generate_slug('Unique Search Title')]);
+
+    $stmt = db()->prepare('
+        SELECT title FROM documents WHERE title LIKE ?
+    ');
+    $stmt->execute(['%Unique Search%']);
+    $rows = $stmt->fetchAll();
+
+    assert_true(count($rows) === 1, 'expected exactly one result, got ' . count($rows));
+    assert_true($rows[0]['title'] === 'Unique Search Title', 'unexpected title: ' . $rows[0]['title']);
+});
+
+test('title search returns no results for non-matching query', function () {
+    $stmt = db()->prepare('SELECT title FROM documents WHERE title LIKE ?');
+    $stmt->execute(['%zzznomatch%']);
+    $rows = $stmt->fetchAll();
+    assert_true(count($rows) === 0, 'expected zero results, got ' . count($rows));
+});
+
 echo "\n{$pass} passed, {$fail} failed.\n";
 exit($fail > 0 ? 1 : 0);
